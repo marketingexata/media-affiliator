@@ -29,6 +29,57 @@
     .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
     .vid-badge { position:absolute; left:.75rem; bottom:.75rem; padding:2px 8px; border-radius:9999px;
       background:rgba(0,0,0,.6); color:#fff; font-size:10px; font-weight:700; pointer-events:none; }
+
+    /* ===== EDITOR GAMBAR (teks & QR) ===== */
+    .ed-off { display:none !important; }
+    .ed-tools { display:flex; flex-direction:column; gap:.6rem; }
+    .ed-row { display:flex; gap:.5rem; flex-wrap:wrap; }
+    .ed-row > .ed-btn { flex:1 1 auto; }
+    .ed-btn { padding:.6rem .8rem; border-radius:.75rem; border:1px solid #FBCFE8; background:#fff; color:#8B004B;
+      font-weight:700; font-size:12px; line-height:1.2; text-align:center; transition:background .15s; }
+    .ed-btn:hover { background:#FDF2F8; }
+    .ed-btn:disabled { opacity:.6; cursor:default; }
+    .ed-primary { border:0; color:#fff; background:linear-gradient(90deg,#8B004B,#D6006E); }
+    .ed-primary:hover { background:linear-gradient(90deg,#8B004B,#D6006E); opacity:.92; }
+    .ed-danger { color:#E11D48; border-color:#FECDD3; }
+    .ed-danger:hover { background:#FFF1F2; }
+    .ed-panel { background:#FDF2F8; border:1px solid #FCE7F3; border-radius:.9rem; padding:.8rem; display:flex; flex-direction:column; gap:.55rem; }
+    .ed-grid { display:grid; grid-template-columns:1fr 1fr; gap:.55rem; }
+    .ed-lb { display:block; font-size:11px; font-weight:700; color:#6E0038; margin-bottom:.2rem; }
+    .ed-in { width:100%; padding:.45rem .55rem; border-radius:.6rem; border:1px solid #FBCFE8; background:#fff; font-size:12px; color:#1e293b; }
+    .ed-in:focus { outline:2px solid #B80058; outline-offset:0; }
+    textarea.ed-in { resize:vertical; min-height:2.6rem; }
+    .ed-color { width:100%; height:2.2rem; padding:2px; border-radius:.6rem; border:1px solid #FBCFE8; background:#fff; cursor:pointer; }
+    .ed-chk { display:flex; align-items:center; gap:.45rem; font-size:12px; font-weight:700; color:#6E0038; cursor:pointer; padding-top:1.1rem; }
+    .ed-chk.ed-chk-flat { padding-top:0; }
+    .ed-chk input { width:1rem; height:1rem; accent-color:#B80058; }
+    .ed-panel input[type=range] { width:100%; accent-color:#B80058; }
+    .ed-seg { display:flex; border:1px solid #FBCFE8; border-radius:.6rem; overflow:hidden; background:#fff; }
+    .ed-seg button { flex:1; padding:.45rem 0; font-size:12px; font-weight:700; color:#8B004B; }
+    .ed-seg button.on { background:#8B004B; color:#fff; }
+    .ed-hint { font-size:11px; color:#64748b; text-align:center; }
+    .ed-holder { position:relative; overflow:hidden; flex:none; user-select:none; -webkit-user-select:none; }
+    .ed-stage { position:absolute; left:0; top:0; transform-origin:0 0; }
+    .ed-base { width:100%; height:100%; display:block; pointer-events:none; user-select:none; -webkit-user-select:none; }
+    .ed-item { position:absolute; cursor:move; touch-action:none; user-select:none; -webkit-user-select:none; }
+    .ed-c { width:100%; height:100%; }
+    .ed-c img { width:100%; height:100%; display:block; pointer-events:none; }
+    .ed-ov { position:absolute; pointer-events:none; z-index:9999; }
+    .ed-ov::after { content:""; position:absolute; inset:0; pointer-events:none;
+      border:calc(2px * var(--inv)) dashed #fff; outline:calc(1px * var(--inv)) solid rgba(0,0,0,.4); }
+    .ed-h { position:absolute; z-index:2; pointer-events:auto; touch-action:none; box-sizing:border-box;
+      width:calc(22px * var(--inv)); height:calc(22px * var(--inv));
+      margin:calc(-11px * var(--inv)) 0 0 calc(-11px * var(--inv));
+      background:#fff; border:calc(2px * var(--inv)) solid #B80058; border-radius:50%; }
+    .ed-h-nw { left:0; top:0; cursor:nwse-resize; }
+    .ed-h-ne { left:100%; top:0; cursor:nesw-resize; }
+    .ed-h-se { left:100%; top:100%; cursor:nwse-resize; }
+    .ed-h-sw { left:0; top:100%; cursor:nesw-resize; }
+    .ed-h-w { left:0; top:50%; cursor:ew-resize; }
+    .ed-h-e { left:100%; top:50%; cursor:ew-resize; }
+    .ed-rot { left:50%; top:calc(-34px * var(--inv)); background:#B80058; border-color:#fff; cursor:grab; }
+    .ed-rot::before { content:""; position:absolute; left:50%; top:100%; width:calc(2px * var(--inv)); height:calc(24px * var(--inv));
+      background:#fff; transform:translateX(-50%); }
     .gold-gradient-text {
       background: linear-gradient(90deg, #FFE885, #F5C542, #FFF3B8);
       -webkit-background-clip: text;
@@ -128,6 +179,72 @@
       </div>
       <div class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
         <div id="uModalMedia" class="rounded-2xl overflow-hidden bg-slate-100 flex items-center justify-center min-h-[220px]"></div>
+        <!-- EDITOR GAMBAR: hanya muncul untuk konten gambar -->
+        <div id="edWrap" class="ed-off">
+          <button id="edStartBtn" type="button" onclick="edStart()" class="ed-btn ed-primary" style="width:100%;padding:.8rem">✏️ Edit Gambar · Tambah Teks &amp; QR</button>
+          <div id="edTools" class="ed-tools ed-off">
+            <div class="ed-row">
+              <button type="button" class="ed-btn" onclick="edAddText()">🔤 Tambah Teks</button>
+              <button type="button" class="ed-btn" onclick="document.getElementById('edFile').click()">🔳 Tambah Gambar / QR</button>
+              <input id="edFile" type="file" accept="image/png,image/jpeg" class="ed-off" />
+            </div>
+            <div class="ed-row">
+              <button type="button" class="ed-btn ed-primary ed-dl" onclick="edDownload('png')">⬇️ Download Hasil (PNG)</button>
+              <button type="button" class="ed-btn ed-primary ed-dl" onclick="edDownload('jpg')">⬇️ Download Hasil (JPG)</button>
+            </div>
+
+            <div id="edPanelText" class="ed-panel ed-off">
+              <div>
+                <label class="ed-lb" for="edText">Isi teks</label>
+                <textarea id="edText" rows="2" class="ed-in" placeholder="Ketik teks di sini..."></textarea>
+              </div>
+              <div class="ed-grid">
+                <div><label class="ed-lb" for="edFont">Font</label><select id="edFont" class="ed-in"><option value="Plus Jakarta Sans" style="font-family:'Plus Jakarta Sans'">Plus Jakarta Sans</option><option value="Poppins" style="font-family:'Poppins'">Poppins</option><option value="Montserrat" style="font-family:'Montserrat'">Montserrat</option><option value="Roboto" style="font-family:'Roboto'">Roboto</option><option value="Oswald" style="font-family:'Oswald'">Oswald</option><option value="Bebas Neue" style="font-family:'Bebas Neue'">Bebas Neue</option><option value="Playfair Display" style="font-family:'Playfair Display'">Playfair Display</option><option value="Lobster" style="font-family:'Lobster'">Lobster</option><option value="Pacifico" style="font-family:'Pacifico'">Pacifico</option><option value="Dancing Script" style="font-family:'Dancing Script'">Dancing Script</option><option value="Noto Sans JP" style="font-family:'Noto Sans JP'">Noto Sans JP (Jepang)</option><option value="Noto Serif JP" style="font-family:'Noto Serif JP'">Noto Serif JP (Jepang)</option><option value="Arial" style="font-family:'Arial'">Arial</option><option value="Georgia" style="font-family:'Georgia'">Georgia</option><option value="Impact" style="font-family:'Impact'">Impact</option></select></div>
+                <div><label class="ed-lb" for="edWeight">Ketebalan</label><select id="edWeight" class="ed-in"><option value="300">Tipis</option><option value="400">Normal</option><option value="500">Sedang</option><option value="600">Semi tebal</option><option value="700">Tebal</option><option value="800">Sangat tebal</option><option value="900">Ekstra tebal</option></select></div>
+              </div>
+              <div>
+                <label class="ed-lb" for="edSize">Ukuran teks <span id="edSizeVal"></span></label>
+                <input id="edSize" type="range" min="8" max="400" step="1" />
+              </div>
+              <div>
+                <span class="ed-lb">Rata teks</span>
+                <div id="edAlign" class="ed-seg">
+                  <button type="button" data-a="left">Kiri</button><button type="button" data-a="center">Tengah</button><button type="button" data-a="right">Kanan</button>
+                </div>
+              </div>
+              <div class="ed-grid">
+                <div><label class="ed-lb" for="edColor">Warna teks</label><input id="edColor" type="color" class="ed-color" /></div>
+                <label class="ed-chk"><input id="edBlock" type="checkbox" /> Pakai blok di belakang</label>
+              </div>
+              <div id="edBlockOpts" class="ed-grid">
+                <div><label class="ed-lb" for="edBlockColor">Warna blok</label><input id="edBlockColor" type="color" class="ed-color" /></div>
+                <div><label class="ed-lb" for="edBlockOp">Transparansi blok <span id="edBlockOpVal"></span></label><input id="edBlockOp" type="range" min="10" max="100" step="5" /></div>
+              </div>
+            </div>
+
+            <div id="edPanelImg" class="ed-panel ed-off">
+              <label class="ed-chk ed-chk-flat"><input id="edLock" type="checkbox" checked /> Kunci rasio gambar (matikan untuk menarik bebas)</label>
+            </div>
+
+            <div id="edPanelCommon" class="ed-panel ed-off">
+              <div>
+                <label class="ed-lb" for="edRot">Rotasi <span id="edRotVal">0°</span></label>
+                <input id="edRot" type="range" min="-180" max="180" step="1" />
+              </div>
+              <div class="ed-row">
+                <button type="button" class="ed-btn" onclick="edLayer(1)">⬆ Ke depan</button>
+                <button type="button" class="ed-btn" onclick="edLayer(-1)">⬇ Ke belakang</button>
+                <button type="button" class="ed-btn ed-danger" onclick="edDelete()">🗑️ Hapus</button>
+              </div>
+            </div>
+
+            <p id="edHint" class="ed-hint">Ketuk teks atau gambar di preview untuk mengeditnya. Geser untuk memindah, tarik titik sudut untuk mengubah ukuran, tarik titik atas untuk memutar. Ketuk area kosong untuk melihat preview bersih.</p>
+            <div class="ed-row">
+              <button type="button" class="ed-btn" onclick="edResetAll()">↺ Reset Edit</button>
+              <button type="button" class="ed-btn" onclick="edClose()">✕ Tutup Editor</button>
+            </div>
+          </div>
+        </div>
         <p id="uModalCaption" class="text-sm text-slate-700 whitespace-pre-line bg-pink-50/60 p-3.5 rounded-xl border border-pink-100"></p>
         <a id="uModalDownloadBtn" href="#" target="_blank" download
           class="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-[#8B004B] to-[#D6006E] text-white font-bold text-sm shadow">
@@ -261,34 +378,482 @@ function selectUserCategory(cat) {
 }
 
 /* ---------- PREVIEW ---------- */
+function showImagePreview(item) {
+  const id = item.id;
+  $("uModalMedia").innerHTML = `<img id="uModalImg" src="${esc(thumbSrc(item, 400))}" alt="${esc(item.judul)}" class="w-full max-h-[420px] object-contain" />`;
+  // Tampil instan dari thumbnail yang sudah ter-load, lalu diganti versi tajam di belakang layar
+  const full = thumbSrc(item, 1200), hi = new Image();
+  hi.onload = () => { const el = $("uModalImg"); if (el && modalId === id && !ed.on) el.src = full; };
+  hi.src = full;
+}
+
 function openUserPreview(id) {
   const item = contents.find(x => x.id === id);
   if (!item) return;
+  edTeardown();
   modalId = id;
   $("uModalCategory").textContent = item.kategori;
   $("uModalTitle").textContent = item.judul;
   $("uModalCaption").textContent = item.caption || "Tidak ada catatan caption.";
   $("uModalDownloadBtn").href = item.downloadUrl;
 
-  const box = $("uModalMedia");
+  const canEdit = !isVideo(item) && !!item.fileId && String(item.mimeType || "").startsWith("image/");
   if (isVideo(item) && item.fileId) {
     // Pemutar bawaan Drive: stabil untuk video besar
-    box.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(item.fileId)}/preview" class="w-full h-[320px] border-0" allow="autoplay" allowfullscreen></iframe>`;
+    $("uModalMedia").innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(item.fileId)}/preview" class="w-full h-[320px] border-0" allow="autoplay" allowfullscreen></iframe>`;
   } else {
-    // Tampil instan dari thumbnail yang sudah ter-load, lalu diganti versi tajam di belakang layar
-    box.innerHTML = `<img id="uModalImg" src="${esc(thumbSrc(item, 400))}" alt="${esc(item.judul)}" class="w-full max-h-[420px] object-contain" />`;
-    const full = thumbSrc(item, 1200), hi = new Image();
-    hi.onload = () => { const el = $("uModalImg"); if (el && modalId === id) el.src = full; };
-    hi.src = full;
+    showImagePreview(item);
   }
+  $("edWrap").classList.toggle("ed-off", !canEdit);
   $("userPreviewModal").classList.remove("hidden");
 }
 
 function closeUserPreview() {
+  if (ed.on && ed.items.length && !confirm("Hasil edit yang belum didownload akan hilang. Tutup preview?")) return;
+  edTeardown();
   modalId = "";
   $("uModalMedia").innerHTML = ""; // hentikan video yang sedang diputar
   $("userPreviewModal").classList.add("hidden");
 }
+
+/* =====================================================================
+   EDITOR GAMBAR (tambah teks & gambar/QR) - dimuat hanya saat diperlukan
+   Semua koordinat memakai piksel asli gambar, tampilan di-scale lewat CSS,
+   sehingga hasil download persis sama dengan yang terlihat di preview.
+   ===================================================================== */
+const ed = { on: false, item: null, base: null, natW: 0, natH: 0, k: 1, items: [], sel: null, seq: 0, stage: null, holder: null, ov: null };
+let drag = null, fontsLinked = false;
+const SIGNS = { nw: [-1, -1], ne: [1, -1], se: [1, 1], sw: [-1, 1], w: [-1, 0], e: [1, 0] };
+const mctx = document.createElement("canvas").getContext("2d");
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fontStr = it => `${it.weight} ${it.size}px "${it.font}", sans-serif`;
+const hexToRgba = (h, a) => { const n = parseInt(String(h).slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
+
+function ensureEditorFonts() {
+  if (fontsLinked) return;
+  fontsLinked = true;
+  const l = document.createElement("link");
+  l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&family=Montserrat:wght@300;400;500;600;700;800;900&family=Roboto:wght@300;400;500;700;900&family=Oswald:wght@300;400;500;600;700&family=Bebas+Neue&family=Playfair+Display:wght@400;500;600;700;800;900&family=Lobster&family=Pacifico&family=Dancing+Script:wght@400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700;900&family=Noto+Serif+JP:wght@400;500;700;900&display=swap";
+  document.head.appendChild(l);
+}
+
+/* ---- Muat gambar dasar yang "bersih" (tidak memblokir export ke canvas) ---- */
+function loadImg(src, cors) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    if (cors) im.crossOrigin = "anonymous";
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error("gagal memuat gambar"));
+    im.src = src;
+  });
+}
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+
+async function getCleanBase(item) {
+  // 1) Jalur cepat: langsung dari server gambar Google (jika mengizinkan CORS)
+  try {
+    return await withTimeout(loadImg("https://lh3.googleusercontent.com/d/" + encodeURIComponent(item.fileId) + "=w2048", true), 7000);
+  } catch (e) {}
+  // 2) Jalur cadangan: lewat Apps Script (selalu bisa diedit & didownload)
+  if (!CONFIGURED) throw new Error("URL Apps Script belum diisi");
+  const res = await fetch(SCRIPT_URL + "?img=" + encodeURIComponent(item.fileId));
+  const j = await res.json();
+  if (j.status !== "success") throw new Error(j.message || "gagal mengambil gambar");
+  return await loadImg("data:" + j.mime + ";base64," + j.data, false);
+}
+
+async function edStart() {
+  const item = contents.find(x => x.id === modalId);
+  if (!item) return;
+  const btn = $("edStartBtn"), old = btn.textContent;
+  btn.disabled = true; btn.textContent = "⏳ Menyiapkan editor...";
+  try {
+    ensureEditorFonts();
+    const base = await getCleanBase(item);
+    if (modalId !== item.id) return; // popup sudah ditutup / ganti materi
+    ed.base = base; ed.natW = base.naturalWidth; ed.natH = base.naturalHeight;
+    ed.item = item; ed.items = []; ed.sel = null; ed.on = true;
+    buildStage();
+    btn.classList.add("ed-off");
+    $("edTools").classList.remove("ed-off");
+    $("edSize").max = Math.round(ed.natW / 2);
+    syncPanel();
+  } catch (e) {
+    console.error(e);
+    alert("Gambar ini belum bisa diedit. Periksa koneksi lalu coba lagi.\n(" + (e.message || e) + ")");
+  } finally {
+    btn.disabled = false; btn.textContent = old;
+  }
+}
+
+function buildStage() {
+  const box = $("uModalMedia");
+  const cw = Math.max(200, box.clientWidth || 400);
+  const maxH = Math.min(window.innerHeight * 0.6, 560);
+  ed.k = Math.min(cw / ed.natW, maxH / ed.natH);
+  box.innerHTML = "";
+  const holder = document.createElement("div");
+  holder.className = "ed-holder";
+  holder.style.width = Math.round(ed.natW * ed.k) + "px";
+  holder.style.height = Math.round(ed.natH * ed.k) + "px";
+  const stage = document.createElement("div");
+  stage.className = "ed-stage";
+  stage.style.cssText = `width:${ed.natW}px;height:${ed.natH}px;transform:scale(${ed.k});--inv:${1 / ed.k}`;
+  const img = document.createElement("img");
+  img.className = "ed-base"; img.draggable = false; img.src = ed.base.src;
+  stage.appendChild(img); holder.appendChild(stage); box.appendChild(holder);
+  ed.stage = stage; ed.holder = holder;
+
+  const ov = document.createElement("div");
+  ov.className = "ed-ov"; ov.style.display = "none";
+  ["nw", "ne", "se", "sw", "w", "e"].forEach(h => { const d = document.createElement("div"); d.className = "ed-h ed-h-" + h; d.dataset.h = h; ov.appendChild(d); });
+  const r = document.createElement("div"); r.className = "ed-h ed-rot"; r.dataset.h = "rot"; ov.appendChild(r);
+  ov.addEventListener("pointerdown", e => { const h = e.target.dataset && e.target.dataset.h; if (h && ed.sel) startDrag(e, h, ed.sel); });
+  stage.appendChild(ov); ed.ov = ov;
+}
+
+/* ---- Tata letak teks (sama persis untuk preview & hasil download) ---- */
+function wrapLines(ctx, text, maxW) {
+  const out = [];
+  const W = s => ctx.measureText(s).width;
+  String(text).split("\n").forEach(par => {
+    if (par === "") { out.push(""); return; }
+    const toks = par.match(/\s+|\S+/g) || [];
+    let line = "";
+    toks.forEach(tok => {
+      if (W((line + tok).replace(/\s+$/, "")) <= maxW) { line += tok; return; }
+      if (/^\s+$/.test(tok)) return;
+      if (line.trim() !== "") { out.push(line.replace(/\s+$/, "")); line = ""; }
+      if (W(tok) <= maxW) { line = tok; return; }
+      // kata lebih panjang dari kotak (mis. teks Jepang tanpa spasi): pecah per huruf
+      let buf = "";
+      Array.from(tok).forEach(ch => { if (buf !== "" && W(buf + ch) > maxW) { out.push(buf); buf = ch; } else buf += ch; });
+      line = buf;
+    });
+    out.push(line.replace(/\s+$/, ""));
+  });
+  return out.length ? out : [""];
+}
+
+function layoutText(it) {
+  mctx.font = fontStr(it);
+  const padX = it.size * 0.6, padY = it.size * 0.4;
+  it.lines = wrapLines(mctx, it.text, Math.max(4, it.w - 2 * padX));
+  it.lh = it.size * 1.25;
+  it.h = it.lines.length * it.lh + 2 * padY;
+}
+
+function ensureFont(it) {
+  if (!document.fonts || !document.fonts.load) return;
+  document.fonts.load(fontStr(it), (it.text || "Aa") + "あ").then(() => {
+    if (!ed.items.includes(it)) return;
+    layoutText(it); paintItem(it);
+    if (ed.sel === it) paintOverlay();
+  }).catch(() => {});
+}
+
+/* ---- Pasang & gambar ulang item ---- */
+function mountItem(it) {
+  const el = document.createElement("div");
+  el.className = "ed-item";
+  const c = document.createElement("div");
+  c.className = "ed-c";
+  el.appendChild(c);
+  it.el = el; it.c = c;
+  if (it.type === "img") {
+    const im = document.createElement("img");
+    im.src = it.src; im.draggable = false;
+    c.appendChild(im);
+  }
+  el.addEventListener("pointerdown", e => { selectItem(it); startDrag(e, "move", it); });
+  ed.stage.insertBefore(el, ed.ov);
+  paintItem(it);
+  zOrder();
+}
+
+function paintItem(it) {
+  if (it.type === "text") {
+    const c = it.c;
+    c.style.cssText = `font:${fontStr(it)};line-height:${it.lh}px;color:${it.color};padding:${it.size * 0.4}px ${it.size * 0.6}px;box-sizing:border-box;border-radius:${it.size * 0.3}px;text-align:${it.align};background:${it.block ? hexToRgba(it.blockColor, it.blockOp) : "transparent"};`;
+    c.innerHTML = it.lines.map(l => `<div style="white-space:pre;height:${it.lh}px">${esc(l) || "&nbsp;"}</div>`).join("");
+  }
+  const el = it.el;
+  el.style.width = it.w + "px"; el.style.height = it.h + "px";
+  el.style.left = (it.cx - it.w / 2) + "px"; el.style.top = (it.cy - it.h / 2) + "px";
+  el.style.transform = `rotate(${it.rot}deg)`;
+}
+
+function paintOverlay() {
+  const it = ed.sel, ov = ed.ov;
+  if (!ov) return;
+  if (!it) { ov.style.display = "none"; return; }
+  ov.style.display = "block";
+  ov.style.width = it.w + "px"; ov.style.height = it.h + "px";
+  ov.style.left = (it.cx - it.w / 2) + "px"; ov.style.top = (it.cy - it.h / 2) + "px";
+  ov.style.transform = `rotate(${it.rot}deg)`;
+  ov.querySelectorAll(".ed-h-w,.ed-h-e").forEach(h => { h.style.display = it.type === "text" ? "block" : "none"; });
+}
+
+function zOrder() { ed.items.forEach((it, i) => { it.el.style.zIndex = i + 1; }); }
+
+function selectItem(it) { ed.sel = it; paintOverlay(); syncPanel(); }
+function deselect() { if (!ed.sel) return; ed.sel = null; paintOverlay(); syncPanel(); }
+
+/* ---- Panel kontrol ---- */
+function syncLive() {
+  const it = ed.sel;
+  if (!it) return;
+  $("edRot").value = Math.round(it.rot);
+  $("edRotVal").textContent = Math.round(it.rot) + "°";
+  if (it.type === "text") { $("edSize").value = Math.round(it.size); $("edSizeVal").textContent = Math.round(it.size); }
+}
+
+function syncPanel() {
+  const it = ed.sel;
+  $("edPanelCommon").classList.toggle("ed-off", !it);
+  $("edPanelText").classList.toggle("ed-off", !(it && it.type === "text"));
+  $("edPanelImg").classList.toggle("ed-off", !(it && it.type === "img"));
+  $("edHint").classList.toggle("ed-off", !!it);
+  if (!it) return;
+  syncLive();
+  if (it.type === "text") {
+    $("edText").value = it.text;
+    $("edFont").value = it.font;
+    $("edWeight").value = String(it.weight);
+    $("edColor").value = it.color;
+    $("edBlock").checked = it.block;
+    $("edBlockColor").value = it.blockColor;
+    $("edBlockOp").value = Math.round(it.blockOp * 100);
+    $("edBlockOpVal").textContent = Math.round(it.blockOp * 100) + "%";
+    $("edBlockOpts").classList.toggle("ed-off", !it.block);
+    $("edAlign").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.a === it.align));
+  } else {
+    $("edLock").checked = it.lock;
+  }
+}
+
+function edRelayout(it) { layoutText(it); paintItem(it); paintOverlay(); }
+function edRepaint(it) { paintItem(it); paintOverlay(); }
+
+/* ---- Tambah / hapus item ---- */
+function edAddText() {
+  if (!ed.on) return;
+  const n = ed.items.length % 5, size = Math.round(ed.natW * 0.06);
+  const it = {
+    id: ++ed.seq, type: "text", text: "Ketik teks di sini", font: "Plus Jakarta Sans", weight: 800, size,
+    align: "center", color: "#ffffff", block: true, blockColor: "#B80058", blockOp: 1,
+    cx: ed.natW / 2 + n * size * 0.4, cy: ed.natH / 2 + n * size * 0.4, w: Math.round(ed.natW * 0.6), rot: 0
+  };
+  layoutText(it);
+  ed.items.push(it); mountItem(it); selectItem(it); ensureFont(it);
+  setTimeout(() => { const t = $("edText"); t.focus(); t.select(); }, 0);
+}
+
+function edAddImageFile(file) {
+  if (!ed.on) return;
+  if (!/^image\/(png|jpeg)$/.test(file.type)) { alert("Gunakan gambar berformat PNG atau JPG."); return; }
+  if (file.size > 10 * 1024 * 1024) { alert("Ukuran gambar maksimal 10 MB."); return; }
+  const fr = new FileReader();
+  fr.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const n = ed.items.length % 5, w = Math.round(ed.natW * 0.25), h = Math.round(w * im.naturalHeight / im.naturalWidth);
+      const it = { id: ++ed.seq, type: "img", src: fr.result, img: im, cx: ed.natW / 2 + n * 24, cy: ed.natH / 2 + n * 24, w, h, rot: 0, lock: true };
+      ed.items.push(it); mountItem(it); selectItem(it);
+    };
+    im.onerror = () => alert("Gambar tidak bisa dibaca.");
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+function edLayer(dir) {
+  const it = ed.sel;
+  if (!it) return;
+  const i = ed.items.indexOf(it), j = clamp(i + dir, 0, ed.items.length - 1);
+  if (i === j) return;
+  ed.items.splice(i, 1); ed.items.splice(j, 0, it);
+  zOrder();
+}
+
+function edDelete() {
+  const it = ed.sel;
+  if (!it) return;
+  it.el.remove();
+  ed.items.splice(ed.items.indexOf(it), 1);
+  deselect();
+}
+
+function edResetAll() {
+  if (!ed.items.length) return;
+  if (!confirm("Hapus semua teks & gambar tambahan?")) return;
+  ed.items.forEach(it => it.el.remove());
+  ed.items = [];
+  deselect();
+}
+
+function edTeardown() {
+  ed.on = false; ed.items = []; ed.sel = null; ed.stage = null; ed.holder = null; ed.ov = null; ed.base = null; ed.item = null;
+  drag = null;
+  const t = $("edTools"), b = $("edStartBtn");
+  if (t) t.classList.add("ed-off");
+  if (b) b.classList.remove("ed-off");
+}
+
+function edClose() {
+  if (ed.items.length && !confirm("Hasil edit yang belum didownload akan hilang. Tutup editor?")) return;
+  const item = contents.find(x => x.id === modalId);
+  edTeardown();
+  if (item) showImagePreview(item);
+}
+
+/* ---- Geser, ubah ukuran, putar (mouse & sentuhan) ---- */
+function stagePt(e) {
+  const r = ed.stage.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / ed.k, y: (e.clientY - r.top) / ed.k };
+}
+
+function startDrag(e, mode, it) {
+  if (!ed.stage) return;
+  e.preventDefault();
+  const d = { mode, it, start: stagePt(e), cx: it.cx, cy: it.cy, w: it.w, h: it.h, size: it.size, rot: it.rot };
+  if (SIGNS[mode]) {
+    const [sx, sy] = SIGNS[mode], th = it.rot * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+    const lx = -sx * it.w / 2, ly = -sy * it.h / 2;
+    d.F = { x: it.cx + lx * c - ly * s, y: it.cy + lx * s + ly * c }; // titik sudut/sisi lawan yang dikunci
+  }
+  drag = d;
+}
+
+function onDragMove(e) {
+  if (!drag || !ed.stage) return;
+  e.preventDefault();
+  const d = drag, it = d.it, p = stagePt(e);
+  if (d.mode === "move") {
+    it.cx = clamp(d.cx + (p.x - d.start.x), 0, ed.natW);
+    it.cy = clamp(d.cy + (p.y - d.start.y), 0, ed.natH);
+  } else if (d.mode === "rot") {
+    let a = Math.atan2(p.y - d.cy, p.x - d.cx) * 180 / Math.PI + 90;
+    a = ((a + 180) % 360 + 360) % 360 - 180;
+    [-180, -90, 0, 90, 180].forEach(sn => { if (Math.abs(a - sn) < 4) a = sn; });
+    it.rot = Math.round(a * 10) / 10;
+  } else {
+    const [sx, sy] = SIGNS[d.mode], th = d.rot * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+    const dx = p.x - d.F.x, dy = p.y - d.F.y;
+    const vx = dx * c + dy * s, vy = -dx * s + dy * c;   // vektor dari titik terkunci ke jari, di sumbu item
+    if (it.type === "text") {
+      if (sy === 0) { it.w = Math.max(40, vx * sx); }                   // sisi: ubah lebar (teks membungkus)
+      else { const f = Math.max(0.05, (vx * sx) / d.w); it.w = Math.max(40, d.w * f); it.size = Math.max(8, d.size * f); } // sudut: skala teks
+      layoutText(it);
+    } else if (it.lock) {
+      const f = Math.max(0.03, Math.max((vx * sx) / d.w, (vy * sy) / d.h));
+      it.w = d.w * f; it.h = d.h * f;
+    } else {
+      it.w = Math.max(16, vx * sx); it.h = Math.max(16, vy * sy);
+    }
+    const ox = sx * it.w / 2, oy = sy * it.h / 2;
+    it.cx = d.F.x + ox * c - oy * s; it.cy = d.F.y + ox * s + oy * c;
+  }
+  paintItem(it); paintOverlay(); syncLive();
+}
+
+/* ---- Download hasil edit ---- */
+function drawItem(ctx, it) {
+  ctx.save();
+  ctx.translate(it.cx, it.cy);
+  ctx.rotate(it.rot * Math.PI / 180);
+  if (it.type === "img") {
+    ctx.drawImage(it.img, -it.w / 2, -it.h / 2, it.w, it.h);
+  } else {
+    const padX = it.size * 0.6, padY = it.size * 0.4;
+    if (it.block) {
+      ctx.fillStyle = hexToRgba(it.blockColor, it.blockOp);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-it.w / 2, -it.h / 2, it.w, it.h, it.size * 0.3); else ctx.rect(-it.w / 2, -it.h / 2, it.w, it.h);
+      ctx.fill();
+    }
+    ctx.font = fontStr(it); ctx.fillStyle = it.color; ctx.textBaseline = "alphabetic"; ctx.textAlign = it.align;
+    const x = it.align === "left" ? -it.w / 2 + padX : it.align === "right" ? it.w / 2 - padX : 0;
+    const m = ctx.measureText("Hg");
+    const A = m.fontBoundingBoxAscent != null ? m.fontBoundingBoxAscent : it.size * 0.8;
+    const D = m.fontBoundingBoxDescent != null ? m.fontBoundingBoxDescent : it.size * 0.2;
+    const top = -it.h / 2 + padY;
+    it.lines.forEach((l, i) => ctx.fillText(l, x, top + i * it.lh + (it.lh - (A + D)) / 2 + A));
+  }
+  ctx.restore();
+}
+
+async function edDownload(fmt) {
+  if (!ed.on) return;
+  deselect(); // tampilkan preview bersih
+  const btns = document.querySelectorAll(".ed-dl");
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    if (document.fonts && document.fonts.load) {
+      await Promise.all(ed.items.filter(i => i.type === "text").map(i => document.fonts.load(fontStr(i), (i.text || "Aa") + "あ").catch(() => {})));
+    }
+    ed.items.forEach(i => { if (i.type === "text") { layoutText(i); paintItem(i); } });
+    const jpg = fmt === "jpg";
+    const cv = document.createElement("canvas");
+    cv.width = ed.natW; cv.height = ed.natH;
+    const ctx = cv.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    if (jpg) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); }
+    ctx.drawImage(ed.base, 0, 0, ed.natW, ed.natH);
+    ed.items.forEach(i => drawItem(ctx, i));
+    const blob = await new Promise(res => cv.toBlob(res, jpg ? "image/jpeg" : "image/png", 0.92));
+    if (!blob) throw new Error("gambar gagal dibuat");
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url;
+    a.download = String(ed.item.fileName || ed.item.judul || "materi").replace(/\.[^.]+$/, "") + "-edit." + (jpg ? "jpg" : "png");
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) {
+    console.error(e);
+    alert("Gagal membuat gambar hasil edit: " + (e.message || e));
+  } finally {
+    btns.forEach(b => { b.disabled = false; });
+  }
+}
+
+/* ---- Pasang semua event editor (sekali) ---- */
+(function edBind() {
+  const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+  const T = fn => e => { const it = ed.sel; if (it && it.type === "text") fn(it, e.target); };
+  on("edText", "input", T((it, t) => { it.text = t.value; edRelayout(it); }));
+  on("edFont", "change", T((it, t) => { it.font = t.value; edRelayout(it); ensureFont(it); }));
+  on("edWeight", "change", T((it, t) => { it.weight = +t.value; edRelayout(it); ensureFont(it); }));
+  on("edSize", "input", T((it, t) => { it.size = +t.value; edRelayout(it); syncLive(); }));
+  on("edColor", "input", T((it, t) => { it.color = t.value; edRepaint(it); }));
+  on("edBlock", "change", T((it, t) => { it.block = t.checked; edRepaint(it); $("edBlockOpts").classList.toggle("ed-off", !it.block); }));
+  on("edBlockColor", "input", T((it, t) => { it.blockColor = t.value; edRepaint(it); }));
+  on("edBlockOp", "input", T((it, t) => { it.blockOp = (+t.value) / 100; $("edBlockOpVal").textContent = t.value + "%"; edRepaint(it); }));
+  on("edAlign", "click", e => {
+    const b = e.target.closest("button[data-a]"), it = ed.sel;
+    if (!b || !it || it.type !== "text") return;
+    it.align = b.dataset.a; edRepaint(it); syncPanel();
+  });
+  on("edRot", "input", e => { const it = ed.sel; if (!it) return; it.rot = +e.target.value; edRepaint(it); syncLive(); });
+  on("edLock", "change", e => { const it = ed.sel; if (it && it.type === "img") it.lock = e.target.checked; });
+  on("edFile", "change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) edAddImageFile(f); });
+
+  // Klik di luar kotak garis putus-putus (dan di luar panel editor) => garis hilang, preview bersih
+  on("userPreviewModal", "pointerdown", e => {
+    if (!ed.on || !ed.sel) return;
+    if (e.target.closest(".ed-item,.ed-ov,#edTools")) return;
+    deselect();
+  });
+  window.addEventListener("pointermove", onDragMove, { passive: false });
+  const end = () => { drag = null; };
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+  document.addEventListener("keydown", e => {
+    if (!ed.on || !ed.sel) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); edDelete(); }
+  });
+})();
 
 function downloadAllContents() {
   const list = getFilteredList();
