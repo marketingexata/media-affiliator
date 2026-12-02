@@ -637,7 +637,7 @@ function buildStage() {
   ov.className = "ed-ov"; ov.style.display = "none";
   ["nw", "ne", "se", "sw", "w", "e"].forEach(h => { const d = document.createElement("div"); d.className = "ed-h ed-h-" + h; d.dataset.h = h; ov.appendChild(d); });
   const r = document.createElement("div"); r.className = "ed-h ed-rot"; r.dataset.h = "rot"; ov.appendChild(r);
-  ov.addEventListener("pointerdown", e => { const h = e.target.dataset && e.target.dataset.h; if (h && ed.sel) startDrag(e, h, ed.sel); });
+  ov.addEventListener("pointerdown", e => { const h = e.target.dataset && e.target.dataset.h; if (h && ed.sel) { capturePtr(e.target, e); startDrag(e, h, ed.sel); } });
   stage.appendChild(ov); ed.ov = ov;
   edFit();
 }
@@ -701,6 +701,11 @@ function edSetLock(v) {
   syncPanel();
 }
 function edToggleLock() { if (ed.on) edSetLock(!ed.lock); }
+
+// Kunci sentuhan ke elemen yang stabil supaya geser tidak putus walau isi elemen digambar ulang
+function capturePtr(el, e) { try { el.setPointerCapture(e.pointerId); } catch (_) {} }
+// Bersihkan semua status gestur (dipakai saat sentuhan baru dimulai atau jari terlepas tanpa event)
+function resetGestures() { ptrs.clear(); drag = null; pinch = null; vpinch = null; pan = null; }
 
 function startPan(e) { pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, px: ed.px, py: ed.py, moved: false }; }
 
@@ -805,7 +810,7 @@ function mountItem(it) {
     im.src = it.src; im.draggable = false;
     c.appendChild(im);
   }
-  el.addEventListener("pointerdown", e => { if (ed.lock) return; selectItem(it); startDrag(e, "move", it); });
+  el.addEventListener("pointerdown", e => { if (ed.lock) return; capturePtr(el, e); selectItem(it); startDrag(e, "move", it); });
   ed.stage.insertBefore(el, ed.ov);
   paintItem(it);
   zOrder();
@@ -813,9 +818,14 @@ function mountItem(it) {
 
 function paintItem(it) {
   if (it.type === "text") {
-    const c = it.c;
-    c.style.cssText = `font:${fontStr(it)};line-height:${it.lh}px;color:${it.color};padding:${it.size * 0.4}px ${it.size * 0.6}px;box-sizing:border-box;border-radius:${it.size * 0.3}px;text-align:${it.align};background:${it.block ? hexToRgba(it.blockColor, it.blockOp) : "transparent"};`;
-    c.innerHTML = it.lines.map(l => `<div style="white-space:pre;height:${it.lh}px">${esc(l) || "&nbsp;"}</div>`).join("");
+    // Isi hanya digambar ulang kalau tampilannya benar-benar berubah (bukan saat digeser/diputar)
+    const sig = [fontStr(it), it.lh, it.color, it.align, it.block, it.blockColor, it.blockOp, it.lines.join("\n")].join("|");
+    if (it._sig !== sig) {
+      it._sig = sig;
+      const c = it.c;
+      c.style.cssText = `font:${fontStr(it)};line-height:${it.lh}px;color:${it.color};padding:${it.size * 0.4}px ${it.size * 0.6}px;box-sizing:border-box;border-radius:${it.size * 0.3}px;text-align:${it.align};background:${it.block ? hexToRgba(it.blockColor, it.blockOp) : "transparent"};`;
+      c.innerHTML = it.lines.map(l => `<div style="white-space:pre;height:${it.lh}px">${esc(l) || "&nbsp;"}</div>`).join("");
+    }
   }
   const el = it.el;
   el.style.width = it.w + "px"; el.style.height = it.h + "px";
@@ -1142,8 +1152,11 @@ async function edDownload(fmt) {
   const sc = $("edScreen");
   sc.addEventListener("pointerdown", e => { if (!e.target.closest(".ed-dlwrap")) $("edDlMenu").classList.add("ed-off"); });
   // Lacak jari di area preview: 1 jari di area kosong = geser gambar, 2 jari = zoom (atau ubah item)
+  // Jari pertama = awal gestur baru: buang sisa status lama (mencegah jari "tertinggal" yang membuat geser item jadi geser gambar)
+  $("edStageBox").addEventListener("pointerdown", e => { if (e.isPrimary) resetGestures(); }, true);
   $("edStageBox").addEventListener("pointerdown", e => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.target });
+    if (!e.target.closest(".ed-item,.ed-ov")) capturePtr($("edStageBox"), e);
     if (ptrs.size === 2) startTwo();
     else if (ptrs.size === 1 && !e.target.closest(".ed-item,.ed-ov")) startPan(e);
   });
@@ -1158,6 +1171,11 @@ async function edDownload(fmt) {
   window.addEventListener("pointermove", onPointerMove, { passive: false });
   window.addEventListener("pointerup", e => end(e, false));
   window.addEventListener("pointercancel", e => end(e, true));
+  // Cadangan: kalau semua jari sudah terangkat tetapi event pointerup tidak sampai, bersihkan status
+  const noTouch = e => { if (!e.touches || e.touches.length === 0) resetGestures(); };
+  window.addEventListener("touchend", noTouch, { passive: true });
+  window.addEventListener("touchcancel", noTouch, { passive: true });
+  window.addEventListener("blur", resetGestures);
   // Zoom dengan roda mouse (desktop)
   $("edStageBox").addEventListener("wheel", e => {
     if (!ed.on) return;
