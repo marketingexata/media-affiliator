@@ -46,7 +46,16 @@
     .ed-dlwrap { position:relative; flex:none; }
     .ed-dlmenu { position:absolute; right:0; top:calc(100% + 8px); z-index:5; display:flex; flex-direction:column; gap:.4rem; min-width:220px;
       background:#fff; padding:.5rem; border-radius:.9rem; box-shadow:0 10px 30px rgba(0,0,0,.4); }
-    .ed-stagebox { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:8px; touch-action:none;
+    .ed-stagewrap { position:relative; flex:1; min-height:0; display:flex; }
+    .ed-fabs { position:absolute; right:10px; top:10px; z-index:3; display:flex; flex-direction:column; gap:8px; }
+    .ed-fab { min-width:58px; min-height:50px; padding:.3rem .5rem; border-radius:.9rem; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+      background:rgba(20,20,26,.72); color:#fff; border:1px solid rgba(255,255,255,.28); font-size:11px; font-weight:800; backdrop-filter:blur(4px); }
+    .ed-fab b { font-size:18px; line-height:1.1; font-weight:400; }
+    .ed-fab.on { background:#F5C542; color:#4A0028; border-color:#F5C542; }
+    .ed-anim { transition:transform .25s ease; }
+    .ed-locked .ed-item { pointer-events:none; }
+    .ed-locked .ed-ov { display:none !important; }
+    .ed-stagebox { flex:1; min-width:0; min-height:0; overflow:hidden; display:flex; align-items:center; justify-content:center; padding:8px; touch-action:none;
       background:repeating-conic-gradient(#232329 0% 25%, #2a2a31 0% 50%) 0 0 / 20px 20px; }
     .ed-dock { flex:none; background:#fff; color:#1e293b; border-radius:1.25rem 1.25rem 0 0; box-shadow:0 -6px 24px rgba(0,0,0,.35);
       padding-bottom:env(safe-area-inset-bottom,0px); }
@@ -264,7 +273,13 @@
       </div>
     </div>
 
-    <div id="edStageBox" class="ed-stagebox"></div>
+    <div class="ed-stagewrap">
+      <div id="edStageBox" class="ed-stagebox"></div>
+      <div class="ed-fabs">
+        <button id="edLockBtn" type="button" class="ed-fab" onclick="edToggleLock()" aria-pressed="false" aria-label="Kunci objek"><b>🔓</b><span>Kunci</span></button>
+        <button id="edFitBtn" type="button" class="ed-fab" onclick="edFitView()" aria-label="Pas ke layar"><b>⤢</b><span id="edZoomLbl">Pas</span></button>
+      </div>
+    </div>
 
     <div class="ed-dock">
       <div class="ed-sheet">
@@ -319,7 +334,7 @@
             </div>
           </div>
         </div>
-        <p id="edHint" class="ed-hint">Ketuk teks atau gambar di preview untuk memilihnya. Geser dengan 1 jari, cubit dengan 2 jari untuk memperbesar &amp; memutar. Ketuk area kosong untuk preview bersih.</p>
+        <p id="edHint" class="ed-hint">Ketuk teks atau gambar di preview untuk memilihnya. Cubit 2 jari untuk zoom, geser dengan 1 jari di area kosong. Ketuk area kosong untuk preview bersih.</p>
       </div>
       <div class="ed-actions">
         <button id="edBtnText" type="button" class="ed-act" onclick="edAddText()"><b>🔤</b><span>Tambah Teks</span></button>
@@ -348,7 +363,7 @@
 
   <script>
 // Tempelkan URL Web App Apps Script BARU (khusus influencer) di sini setelah Deploy
-const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzmJggg-nttofLGzDa_dRqZVuNMkjdyO175viIbKsgMR-4j5AShTGrUQShxgfYIp1tQ1w/exec";
+const DEFAULT_SCRIPT_URL = "PASTE_URL_WEB_APP_BARU_DI_SINI";
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const SCRIPT_URL = lsGet("JPSMART_INF_SCRIPT_URL") || DEFAULT_SCRIPT_URL;
@@ -512,8 +527,10 @@ function closeUserPreview() {
    Semua koordinat memakai piksel asli gambar, tampilan di-scale lewat CSS,
    sehingga hasil download persis sama dengan yang terlihat di preview.
    ===================================================================== */
-const ed = { on: false, item: null, base: null, natW: 0, natH: 0, k: 1, items: [], sel: null, seq: 0, stage: null, holder: null, ov: null, tab: "teks" };
-let drag = null, pinch = null, fontsLinked = false, edFitT = 0;
+const ed = { on: false, item: null, base: null, natW: 0, natH: 0, k: 1, items: [], sel: null, seq: 0, stage: null, holder: null, ov: null, tab: "teks", fit: 1, z: 1, px: 0, py: 0, lock: false };
+let drag = null, pinch = null, vpinch = null, pan = null, fontsLinked = false, edFitT = 0;
+const HINT_DEF = "Ketuk teks atau gambar di preview untuk memilihnya. Cubit 2 jari untuk zoom, geser dengan 1 jari di area kosong. Ketuk area kosong untuk preview bersih.";
+const HINT_LOCK = "Objek terkunci 🔒. Kamu bebas zoom dan menggeser gambar tanpa menggeser teks atau QR. Ketuk 🔒 lagi untuk membuka kunci.";
 const ptrs = new Map();
 const SIGNS = { nw: [-1, -1], ne: [1, -1], se: [1, 1], sw: [-1, 1], w: [-1, 0], e: [1, 0] };
 const FONTS = [["Plus Jakarta Sans", "Plus Jakarta Sans"], ["Poppins", "Poppins"], ["Montserrat", "Montserrat"], ["Roboto", "Roboto"], ["Oswald", "Oswald"],
@@ -625,23 +642,101 @@ function buildStage() {
   edFit();
 }
 
-// Sesuaikan ukuran tampilan dengan ruang yang tersedia (aman saat HP diputar / keyboard muncul)
+// Sesuaikan ukuran "pas layar" dengan ruang yang tersedia (aman saat HP diputar / keyboard muncul)
 function edFit() {
   if (!ed.stage) return;
   const box = $("edStageBox");
   const cw = Math.max(60, box.clientWidth - 16), ch = Math.max(60, box.clientHeight - 16);
-  ed.k = Math.min(cw / ed.natW, ch / ed.natH);
-  ed.holder.style.width = Math.round(ed.natW * ed.k) + "px";
-  ed.holder.style.height = Math.round(ed.natH * ed.k) + "px";
-  ed.stage.style.transform = `scale(${ed.k})`;
-  ed.stage.style.setProperty("--inv", 1 / ed.k);
+  ed.fit = Math.min(cw / ed.natW, ch / ed.natH);
+  ed.holder.style.width = Math.round(ed.natW * ed.fit) + "px";
+  ed.holder.style.height = Math.round(ed.natH * ed.fit) + "px";
+  ed.stage.style.transform = `scale(${ed.fit})`;
+  edApplyView();
+}
+
+/* ---- Zoom & geser tampilan (bukan mengubah hasil gambar) ---- */
+function clampPan() {
+  const box = $("edStageBox");
+  const sw = ed.natW * ed.fit * ed.z, sh = ed.natH * ed.fit * ed.z;
+  const mx = Math.max(0, (sw - box.clientWidth) / 2), my = Math.max(0, (sh - box.clientHeight) / 2);
+  ed.px = clamp(ed.px, -mx, mx); ed.py = clamp(ed.py, -my, my);
+}
+
+function edApplyView() {
+  if (!ed.stage) return;
+  ed.z = clamp(ed.z, 1, 8);
+  clampPan();
+  ed.k = ed.fit * ed.z;                       // skala tampilan total: dipakai untuk konversi koordinat sentuhan
+  ed.holder.style.transform = `translate(${ed.px}px,${ed.py}px) scale(${ed.z})`;
+  ed.stage.style.setProperty("--inv", 1 / ed.k); // garis & titik kontrol tetap seukuran jari saat zoom
+  const zoomed = ed.z > 1.02;
+  $("edZoomLbl").textContent = zoomed ? Math.round(ed.z * 100) + "%" : "Pas";
+  $("edFitBtn").classList.toggle("on", zoomed);
+}
+
+function edFitView() {
+  if (!ed.holder) return;
+  const h = ed.holder;
+  h.classList.add("ed-anim");
+  ed.z = 1; ed.px = 0; ed.py = 0;
+  edApplyView();
+  setTimeout(() => h.classList.remove("ed-anim"), 320);
+}
+
+function boxCenter() {
+  const r = $("edStageBox").getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+function edSetLock(v) {
+  ed.lock = !!v;
+  $("edScreen").classList.toggle("ed-locked", ed.lock);
+  const b = $("edLockBtn");
+  b.classList.toggle("on", ed.lock);
+  b.setAttribute("aria-pressed", ed.lock ? "true" : "false");
+  b.querySelector("b").textContent = ed.lock ? "🔒" : "🔓";
+  b.querySelector("span").textContent = ed.lock ? "Terkunci" : "Kunci";
+  drag = null; pinch = null;
+  deselect();
+  syncPanel();
+}
+function edToggleLock() { if (ed.on) edSetLock(!ed.lock); }
+
+function startPan(e) { pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, px: ed.px, py: ed.py, moved: false }; }
+
+function startVPinch() {
+  if (ptrs.size < 2) return;
+  const [a, b] = [...ptrs.values()];
+  drag = null; pan = null; pinch = null;
+  vpinch = { d: Math.hypot(b.x - a.x, b.y - a.y) || 1, z: ed.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, px: ed.px, py: ed.py, c: boxCenter() };
+}
+
+function applyVPinch() {
+  const v = vpinch, [a, b] = [...ptrs.values()];
+  const z1 = clamp(v.z * Math.hypot(b.x - a.x, b.y - a.y) / v.d, 1, 8), f = z1 / v.z;
+  const m1x = (a.x + b.x) / 2, m1y = (a.y + b.y) / 2;
+  // titik gambar di bawah jari tetap di tempatnya saat zoom, jari yang bergeser ikut menggeser gambar
+  ed.px = m1x - v.c.x - (v.mx - v.c.x - v.px) * f;
+  ed.py = m1y - v.c.y - (v.my - v.c.y - v.py) * f;
+  ed.z = z1;
+  edApplyView();
+}
+
+// Dua jari: cubit tepat di atas item yang dipilih = ubah ukuran & putar item; selain itu = zoom gambar
+function startTwo() {
+  const it = ed.sel, ts = [...ptrs.values()].map(q => q.t);
+  const onItem = !!it && !ed.lock && ts.every(t => t && t.closest && ((t.closest(".ed-item") && t.closest(".ed-item") === it.el) || t.closest(".ed-ov")));
+  if (onItem) startPinch(); else startVPinch();
 }
 
 function edTeardown() {
   ed.on = false; ed.items = []; ed.sel = null; ed.stage = null; ed.holder = null; ed.ov = null; ed.base = null; ed.item = null;
-  drag = null; pinch = null; ptrs.clear();
+  drag = null; pinch = null; vpinch = null; pan = null; ptrs.clear();
+  ed.lock = false; ed.z = 1; ed.px = 0; ed.py = 0;
   const sc = $("edScreen");
-  if (sc) sc.classList.add("ed-off");
+  if (sc) { sc.classList.add("ed-off"); sc.classList.remove("ed-locked"); }
+  const lb = $("edLockBtn");
+  if (lb) { lb.classList.remove("on"); lb.setAttribute("aria-pressed", "false"); lb.querySelector("b").textContent = "🔓"; lb.querySelector("span").textContent = "Kunci"; }
   const box = $("edStageBox");
   if (box) box.innerHTML = "";
   const m = $("edDlMenu");
@@ -710,7 +805,7 @@ function mountItem(it) {
     im.src = it.src; im.draggable = false;
     c.appendChild(im);
   }
-  el.addEventListener("pointerdown", e => { selectItem(it); startDrag(e, "move", it); });
+  el.addEventListener("pointerdown", e => { if (ed.lock) return; selectItem(it); startDrag(e, "move", it); });
   ed.stage.insertBefore(el, ed.ov);
   paintItem(it);
   zOrder();
@@ -778,6 +873,7 @@ function syncLive() {
 
 function syncPanel() {
   const it = ed.sel;
+  $("edHint").textContent = ed.lock ? HINT_LOCK : HINT_DEF;
   $("edTabs").classList.toggle("ed-off", !it);
   $("edBody").classList.toggle("ed-off", !it);
   $("edHint").classList.toggle("ed-off", !!it);
@@ -807,6 +903,7 @@ function edRepaint(it) { paintItem(it); paintOverlay(); }
 /* ---- Tambah / hapus item ---- */
 function edAddText() {
   if (!ed.on) return;
+  if (ed.lock) edSetLock(false);
   const n = ed.items.length % 5, size = Math.round(ed.natW * 0.06);
   const it = {
     id: ++ed.seq, type: "text", text: "Ketik teks di sini", font: "Plus Jakarta Sans", weight: 800, size,
@@ -821,6 +918,7 @@ function edAddText() {
 
 function edAddImageFile(file) {
   if (!ed.on) return;
+  if (ed.lock) edSetLock(false);
   if (!/^image\/(png|jpeg)$/.test(file.type)) { alert("Gunakan gambar berformat PNG atau JPG."); return; }
   if (file.size > 10 * 1024 * 1024) { alert("Ukuran gambar maksimal 10 MB."); return; }
   const fr = new FileReader();
@@ -871,7 +969,7 @@ function stagePt(e) {
 }
 
 function startDrag(e, mode, it) {
-  if (!ed.stage || pinch) return;
+  if (!ed.stage || pinch || ed.lock) return;
   e.preventDefault();
   const d = { mode, it, start: stagePt(e), cx: it.cx, cy: it.cy, w: it.w, h: it.h, size: it.size, rot: it.rot };
   if (SIGNS[mode]) {
@@ -886,7 +984,7 @@ function startPinch() {
   const it = ed.sel;
   if (!it || ptrs.size < 2) return;
   const [a, b] = [...ptrs.values()];
-  drag = null;
+  drag = null; pan = null; vpinch = null;
   pinch = { it, d: Math.hypot(b.x - a.x, b.y - a.y) || 1, ang: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2,
     w: it.w, h: it.h, size: it.size, rot: it.rot, cx: it.cx, cy: it.cy };
 }
@@ -903,9 +1001,17 @@ function applyPinch() {
 }
 
 function onPointerMove(e) {
-  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const po = ptrs.get(e.pointerId);
+  if (po) { po.x = e.clientX; po.y = e.clientY; }
   if (!ed.stage) return;
+  if (vpinch && ptrs.size >= 2) { e.preventDefault(); applyVPinch(); return; }
   if (pinch && ptrs.size >= 2) { e.preventDefault(); applyPinch(); return; }
+  if (pan && pan.id === e.pointerId) {            // geser tampilan dengan 1 jari di area kosong
+    const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
+    if (!pan.moved && Math.hypot(dx, dy) > 6) pan.moved = true;
+    if (pan.moved) { e.preventDefault(); ed.px = pan.px + dx; ed.py = pan.py + dy; edApplyView(); }
+    return;
+  }
   if (!drag) return;
   e.preventDefault();
   const d = drag, it = d.it, p = stagePt(e);
@@ -1034,22 +1140,33 @@ async function edDownload(fmt) {
 
   // Sentuh di luar kotak garis putus-putus (dan di luar panel) => garis hilang, preview bersih
   const sc = $("edScreen");
-  sc.addEventListener("pointerdown", e => {
-    if (!e.target.closest(".ed-dlwrap")) $("edDlMenu").classList.add("ed-off");
-    if (!ed.on || !ed.sel) return;
-    if (ptrs.size > 1) return; // jari kedua (cubit) tidak boleh menghapus pilihan
-    if (e.target.closest(".ed-item,.ed-ov,.ed-dock,.ed-top")) return;
-    deselect();
-  });
-  // Lacak jari di area preview untuk cubit 2 jari
+  sc.addEventListener("pointerdown", e => { if (!e.target.closest(".ed-dlwrap")) $("edDlMenu").classList.add("ed-off"); });
+  // Lacak jari di area preview: 1 jari di area kosong = geser gambar, 2 jari = zoom (atau ubah item)
   $("edStageBox").addEventListener("pointerdown", e => {
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ptrs.size === 2 && ed.sel) startPinch();
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.target });
+    if (ptrs.size === 2) startTwo();
+    else if (ptrs.size === 1 && !e.target.closest(".ed-item,.ed-ov")) startPan(e);
   });
-  const end = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; drag = null; };
+  // Ketukan singkat di area kosong (tanpa bergeser) = garis putus-putus hilang, preview bersih
+  const end = (e, cancelled) => {
+    const wasPan = pan && pan.id === e.pointerId ? pan : null;
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) { pinch = null; vpinch = null; }
+    drag = null;
+    if (wasPan) { pan = null; if (!wasPan.moved && !cancelled) deselect(); }
+  };
   window.addEventListener("pointermove", onPointerMove, { passive: false });
-  window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
+  window.addEventListener("pointerup", e => end(e, false));
+  window.addEventListener("pointercancel", e => end(e, true));
+  // Zoom dengan roda mouse (desktop)
+  $("edStageBox").addEventListener("wheel", e => {
+    if (!ed.on) return;
+    e.preventDefault();
+    const z0 = ed.z, z1 = clamp(z0 * Math.exp(-e.deltaY * 0.0015), 1, 8), c = boxCenter(), f = z1 / z0;
+    ed.px = e.clientX - c.x - (e.clientX - c.x - ed.px) * f;
+    ed.py = e.clientY - c.y - (e.clientY - c.y - ed.py) * f;
+    ed.z = z1; edApplyView();
+  }, { passive: false });
   // Cegah zoom halaman bawaan Safari saat mencubit di editor
   ["gesturestart", "gesturechange"].forEach(n => sc.addEventListener(n, e => e.preventDefault()));
   window.addEventListener("resize", edSizeScreen);
@@ -1080,8 +1197,10 @@ const TOURS = {
     { title: "Selamat datang di editor ✨", text: "Tambahkan teks dan QR ke materi, atur sesukamu, lalu download hasilnya. Panduan ini memakai contoh teks sementara, jadi materimu tidak berubah." },
     { sel: "#edBtnText", title: "Tambah teks", text: "Ketuk untuk menambah teks baru ke gambar, lalu langsung ketik isinya." },
     { sel: "#edBtnImg", title: "Tambah gambar / QR", text: "Pilih logo atau QR code dari galeri HP (PNG atau JPG). Ukurannya bisa diatur bebas." },
-    { sel: "#edStageBox", before: () => edTourTab("teks"), title: "Pilih, geser & ubah ukuran", text: "Ketuk item untuk memilihnya. Kotak putus-putus muncul: geser dengan 1 jari, tarik titik di sudut untuk mengubah ukuran, dan titik di atas untuk memutar." },
-    { sel: "#edStageBox", before: () => edTourTab("teks"), title: "Cubit 2 jari ✌️", text: "Cubit dengan 2 jari untuk memperbesar atau memperkecil, putar jari untuk memutar. Ketuk area kosong untuk melihat preview bersih tanpa garis." },
+    { sel: "#edStageBox", before: () => edTourTab("teks"), title: "Pilih, geser & ubah ukuran", text: "Ketuk item untuk memilihnya. Kotak putus-putus muncul: geser dengan 1 jari, tarik titik di sudut untuk mengubah ukuran, dan titik di atas untuk memutar. Ketuk area kosong untuk melihat preview bersih tanpa garis." },
+    { sel: "#edStageBox", before: () => edTourTab("teks"), title: "Zoom & geser gambar 🔍", text: "Cubit 2 jari di area kosong untuk memperbesar atau memperkecil gambar, lalu geser dengan 1 jari di area kosong untuk melihat bagian lain. Cubit tepat di atas item yang dipilih untuk mengubah ukuran dan memutar item itu." },
+    { sel: "#edLockBtn", title: "Kunci objek 🔒", text: "Nyalakan supaya teks dan QR tidak ikut bergeser saat kamu menggeser atau zoom gambar. Ketuk lagi untuk membuka kunci." },
+    { sel: "#edFitBtn", title: "Kembali ke tampilan pas", text: "Setelah zoom atau geser, ketuk tombol ini untuk mengembalikan gambar ke ukuran pas layar. Angka di tombol menunjukkan tingkat zoom." },
     { sel: "#edTabs", before: () => edTourTab("teks"), title: "Tab pengaturan", text: "Setelah item dipilih, tab pengaturannya muncul di sini. Geser ke samping untuk melihat semua tab.", pos: "top" },
     { sel: ".ed-sheet", before: () => edTourTab("teks"), title: "Tab Teks", text: "Ketik atau ubah isi teks di sini. Tekan Enter untuk pindah baris.", pos: "top" },
     { sel: ".ed-sheet", before: () => edTourTab("font"), title: "Tab Font", text: "Pilih font sesukamu, termasuk font untuk huruf Jepang. Atur juga ketebalannya dari Tipis sampai Ekstra tebal.", pos: "top" },
@@ -1104,6 +1223,7 @@ function edDemoItem() {
 }
 function edTourTab(tab) {
   if (!ed.on) return;
+  if (ed.lock) edSetLock(false);
   const d = edDemoItem();
   ed.sel = d; ed.tab = tab;
   paintOverlay(); syncPanel();
